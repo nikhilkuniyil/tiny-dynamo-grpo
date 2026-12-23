@@ -1,21 +1,115 @@
-# GRPO-Router: Lightweight Dynamo-Style KV-Aware Rollout Routing
+# `tiny-dynamo-grpo`
 
-A minimal, zero-dependency Python implementation (~780 LOC core) of NVIDIA Dynamo's core KV-aware routing primitives tailored to **GRPO reinforcement-learning rollouts**, paired with a trace-driven discrete-event simulator replaying real `OLMo-2-0425-1B` GSM8K rollout traces.
+**A minimal, zero-dependency Python implementation (~780 LOC core) of NVIDIA Dynamo's KV-aware routing primitives tailored for GRPO reinforcement-learning rollouts — paired with a trace-driven discrete-event simulator.**
 
-## Core Components
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](#quick-start)
+[![Dependencies: None](https://img.shields.io/badge/dependencies-stdlib%20only-success.svg)](#architecture)
+[![Tests](https://img.shields.io/badge/tests-17%20passing-brightgreen.svg)](#quick-start)
+[![Companion Study](https://img.shields.io/badge/traces-grpo--dissected-111827.svg)](https://github.com/nikhilkuniyil/grpo-dissected)
 
-- **[router/radix.py](router/radix.py)** — `VersionedPrefixRadixTree` keyed by `(policy_version, cumulative_block_hash)` for prefix matching, LRU eviction callbacks, and RL weight-update cache invalidation.
-- **[router/tracker.py](router/tracker.py)** — `ActiveSlotTracker` tracking per-worker active prefill blocks, decode blocks, sequences, and policy versions with immediate admission-slot reservation.
-- **[router/policy.py](router/policy.py)** — Tunable KV-aware cost router ($\alpha \cdot \text{UncachedPrefillBlocks} + \beta \cdot \text{ActiveLoad}$) plus honest baselines (`rr_rollout`, `rr_group`, `least_loaded`, `pure_prefix`), LPT step ordering, and optional straggler-aware group splitting.
-- **[router/server.py](router/server.py)** — Multithreaded stdlib HTTP router (`POST /v1/rollout_group`, `POST /admin/bump_version`, `POST /admin/flush`, `GET /health`) for live vLLM/SGLang workers.
-- **[sim/replay_sim.py](sim/replay_sim.py)** & **[sim/run_phase0_sweep.py](sim/run_phase0_sweep.py)** — Exact next-event continuous-batching simulator with finite LRU caches synced to the radix tree (`sync` and `async_1step` modes).
-- **[workers/launch_vllm.sh](workers/launch_vllm.sh)** — Multi-GPU vLLM worker launcher (`1` GPU per worker, `--enable-prefix-caching`).
+> **Why GRPO + Dynamo?** Rollout generation consumes 60–85% of GRPO wall-clock time and hits the exact bottlenecks KV-aware routing solves: **shared prefixes** across groups/turns, **heavy-tailed decode stragglers** (wrong math chains ramble 50–70 tokens longer than right ones), and **periodic policy weight updates** requiring versioned KV cache invalidation.
 
-## Quick Start (Zero GPU, Stdlib Only)
+---
 
-```bash
-pytest -q                                # 17 unit + live HTTP integration tests
-python3 -m sim.run_phase0_sweep          # replay real GRPO traces across 5 policies & 2 regimes
+## Architecture
+
+```text
+GRPO Trainer / Client
+   │  POST /v1/rollout_group  {prompt, token_ids, n=G, max_tokens}
+   ▼
+router/server.py  (GRPORouterEngine, stdlib ThreadingHTTPServer)
+   ├─ 1. compute_block_hashes(token_ids, block_size=16)         [router/radix.py]
+   ├─ 2. policy.route(req, radix, tracker) -> RouteDecision(s)  [router/policy.py]
+   ├─ 3. tracker.admit(ActiveRequest)  (immediate slot reservation)
+   ├─ 4. POST http://worker_k/v1/completions  (parallel across split workers)
+   └─ 5. On return: radix.insert(worker_k, policy_ver, hashes) + tracker.complete()
+
+On GRPO Policy Weight Update:
+   POST /admin/bump_version  (global or rolling per-worker async update)
+   └─ tracker.set_worker_version(...) + radix.evict_worker(...) + radix.invalidate_below(...)
 ```
 
-See [docs/ARCHITECTURE_REPORT.md](docs/ARCHITECTURE_REPORT.md) for the full design breakdown and [docs/STATUS.md](docs/STATUS.md) for Phase 0 simulation findings.
+### Core Dynamo Primitives Preserved (782 LOC, Zero External Packages)
+
+| Dynamo Component | Implementation | LOC |
+|---|---|---:|
+| **KV Prefix Indexer (Radix Tree)** | [`router/radix.py`](router/radix.py) — Cumulative 64-bit `blake2b` block hashing, `(policy_version, block_hash)` isolation, subtree LRU eviction, version invalidation | 168 |
+| **Active Slot / KV Block Tracker** | [`router/tracker.py`](router/tracker.py) — Per-worker `active_prefill_blocks`, `active_decode_blocks`, `active_seqs`, `policy_version`, strict conservation invariants | 135 |
+| **KV-Aware Cost Router + Baselines** | [`router/policy.py`](router/policy.py) — $\alpha \cdot \text{UncachedPrefill} + \beta \cdot \text{ActiveLoad}$ with admission-slot reservation, 5 policies, LPT ordering, optional group splitting | 233 |
+| **Live Cluster HTTP Router** | [`router/server.py`](router/server.py) — `/v1/rollout_group`, `/admin/bump_version`, `/admin/flush`, `/health` for live vLLM/SGLang workers | 245 |
+
+*Explicitly out of scope (to stay minimal & readable):* disaggregated prefill→decode RDMA KV transfer (NIXL), live engine eviction pub/sub (NATS/etcd), and distributed NCCL weight broadcast. See [`docs/ARCHITECTURE_REPORT.md`](docs/ARCHITECTURE_REPORT.md) for the full design boundary.
+
+---
+
+## Phase 0 Simulation Results (Real `OLMo-2-1B` GSM8K Traces)
+
+Replaying 20 steps of real `G=8` rollout traces extracted from [`grpo-dissected`](https://github.com/nikhilkuniyil/grpo-dissected) (`W=4` workers, finite per-worker LRU caches synced to the radix tree, analytical latency model pending Phase 1 GPU calibration):
+
+| Experiment | Configuration | Rollout Wall (s) | Bubble % | Prefix Hit % | Throughput (tok/s) | Key Finding |
+|---|---|---:|---:|---:|---:|---|
+| **H1 (Regime A, `P≈384`)** | `rr_rollout` (strawman) | 285.10 | 2.1% | 83.2% | 2,148 | 3.3× slower — never use as sole baseline |
+| | `rr_group` (honest baseline) | 90.08 | 16.0% | 64.4% | 6,800 | Strong baseline when 1 short prefix is shared |
+| | `kv_balanced (α=1.0)` | **87.46** | 17.5% | 64.4% | **7,003** | `-2.9%` vs. `rr_group` |
+| **H2 (Regime B, `P=2,048`)** | `rr_group` | 239.55 | 16.2% | 51.2% | 6,392 | Misses multi-bucket prefix reuse |
+| | `pure_prefix` | 226.89 | 24.6% | 72.2% | 6,749 | High cache hit, higher straggler bubble |
+| | `kv_balanced (α=1.0)` | **226.39** | **19.9%** | 62.9% | **6,764** | Beats `rr_group` & `least_loaded`, trims bubble |
+| **H3 (LPT Scheduling)** | `kv_balanced` + `lpt_est_decode` (Regime A) | **74.52** | **8.7%** | 64.4% | **8,220** | **`-14.8%` makespan**, cuts bubble in half |
+| | `kv_balanced` + `lpt_est_decode` (Regime B) | **200.79** | **13.6%** | 61.9% | **7,626** | **`-11.3%` makespan** (prompt len alone fails) |
+| **H4 (Group Split, `G=16`)** | `kv_balanced_split` (Regime A) | 153.58 vs 107.27 | **4.6%** | 75.4% | 8,003 | Slashes p95 (`2.41s`), hurts batching makespan |
+| **H5 (Async Pipelining)** | `async_1step` versioned radix (Regime B) | **145.29** | **3.2%** | **70.4%** | **10,540** | **`-35.8%` wall time**, `+55.8%` throughput |
+
+---
+
+## Repository Structure
+
+```text
+tiny-dynamo-grpo/
+├── router/                 # Core stdlib router: radix.py, tracker.py, policy.py, server.py
+├── sim/                    # extract_traces.py, replay_sim.py, run_phase0_sweep.py, traces/*.jsonl
+├── workers/                # launch_vllm.sh (1 GPU per worker, --enable-prefix-caching)
+├── tests/                  # 17 unit + live HTTP integration tests (mock vLLM workers)
+├── results/sim_phase0/     # Sweep summary JSON
+├── docs/                   # ARCHITECTURE_REPORT.md, STATUS.md
+├── PROJECT_PLAN.md         # Full systems roadmap & anti-trap benchmark design
+└── PHASE0_PLAN.md          # Frozen Phase 0 hypotheses & module contracts
+```
+
+---
+
+## Quick Start
+
+```bash
+# 1. Run all 17 unit + live HTTP integration tests (zero dependencies, ~1.5s)
+pytest -q
+
+# 2. Replay real grpo-dissected traces across all 5 policies & 2 regimes
+python3 -m sim.run_phase0_sweep
+
+# 3. Launch live router against vLLM workers (GPU Phase 1)
+bash workers/launch_vllm.sh 2 8001 allenai/OLMo-2-0425-1B
+python3 -m router.server \
+  --workers http://127.0.0.1:8001,http://127.0.0.1:8002 \
+  --policy kv_balanced --alpha 1.0 --port 8000
+```
+
+---
+
+## Roadmap
+
+- [x] **Phase 0 (Complete):** Versioned radix tree, admission-aware slot tracker, 5 policies + LPT + group splitting, live HTTP router, trace-driven simulator, 17 passing tests, H1–H5 sweep.
+- [ ] **Phase 1 (Next, 2×–4× GPU node):** Profile real `OLMo-2-0425-1B` vLLM prefill/decode curves, calibrate `LatencyModel`, and validate the 5-policy × 2-regime matrix on live GPUs.
+- [ ] **Phase 2:** End-to-end 20–40 step GRPO training loop validating wall-clock speedup and reward/KL parity.
+
+---
+
+## Citation
+
+```bibtex
+@misc{kuniyil2026tinydynamogrpo,
+  author       = {Nikhil Kuniyil},
+  title        = {tiny-dynamo-grpo: Lightweight KV-Aware and Straggler-Aware Rollout Routing for GRPO},
+  year         = {2026},
+  howpublished = {\url{https://github.com/nikhilkuniyil/tiny-dynamo-grpo}}
+}
+```
