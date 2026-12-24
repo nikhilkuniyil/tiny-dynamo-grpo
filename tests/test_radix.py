@@ -54,3 +54,13 @@ def test_worker_eviction_and_pruning():
     assert tree.match_prefix(1, h) == {"w1": 2}
     tree.evict_worker("w1")
     assert tree.active_versions == ()
+
+
+def test_deep_prompt_iterative_eviction_no_recursion_error():
+    tree = VersionedPrefixRadixTree()
+    # 1,250 blocks = 20,000 tokens (exceeds default Python recursion limit of 1000)
+    h = compute_block_hashes(list(range(20_000)), block_size=16)
+    tree.insert("w0", 1, h)
+    assert tree.match_prefix(1, h) == {"w0": 1250}
+    assert tree.evict_worker("w0", 1) == 1250
+    assert tree.active_versions == ()

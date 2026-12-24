@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Protocol, Sequence
+from typing import AbstractSet, Literal, Protocol, Sequence
 
 from router.radix import BlockHash, VersionedPrefixRadixTree
 from router.tracker import ActiveSlotTracker, WorkerLoad
@@ -36,11 +36,18 @@ class RoutingPolicy(Protocol):
         req: RoutingRequest,
         radix: VersionedPrefixRadixTree,
         tracker: ActiveSlotTracker,
+        eligible_workers: AbstractSet[str] | None = None,
     ) -> list[RouteDecision]: ...
 
 
-def _eligible_workers(tracker: ActiveSlotTracker, policy_version: int) -> dict[str, WorkerLoad]:
+def _eligible_workers(
+    tracker: ActiveSlotTracker,
+    policy_version: int,
+    eligible_workers: AbstractSet[str] | None = None,
+) -> dict[str, WorkerLoad]:
     snap = tracker.snapshot(policy_version=policy_version)
+    if eligible_workers is not None:
+        snap = {w: load for w, load in snap.items() if w in eligible_workers}
     if not snap:
         raise RuntimeError(f"No eligible workers on policy_version={policy_version}")
     return snap
@@ -71,8 +78,11 @@ class RoundRobinRolloutPolicy:
         req: RoutingRequest,
         radix: VersionedPrefixRadixTree,
         tracker: ActiveSlotTracker,
+        eligible_workers: AbstractSet[str] | None = None,
     ) -> list[RouteDecision]:
-        workers = _eligible_workers(tracker, req.policy_version)
+        if req.num_rollouts <= 0:
+            raise ValueError(f"num_rollouts must be > 0, got {req.num_rollouts}")
+        workers = _eligible_workers(tracker, req.policy_version, eligible_workers)
         wids = sorted(workers.keys())
         matched, uncached = _match_and_uncached(req, radix, workers)
         decisions: list[RouteDecision] = []
@@ -104,8 +114,11 @@ class RoundRobinGroupPolicy:
         req: RoutingRequest,
         radix: VersionedPrefixRadixTree,
         tracker: ActiveSlotTracker,
+        eligible_workers: AbstractSet[str] | None = None,
     ) -> list[RouteDecision]:
-        workers = _eligible_workers(tracker, req.policy_version)
+        if req.num_rollouts <= 0:
+            raise ValueError(f"num_rollouts must be > 0, got {req.num_rollouts}")
+        workers = _eligible_workers(tracker, req.policy_version, eligible_workers)
         wids = sorted(workers.keys())
         matched, uncached = _match_and_uncached(req, radix, workers)
         wid = wids[self._cursor % len(wids)]
@@ -122,7 +135,9 @@ class RoundRobinGroupPolicy:
 
 
 class KVBalancedPolicy:
-    """Cost(w, r) = alpha * uncached_prefill_blocks(w, r) + beta * active_decode_blocks(w).
+    """Cost(w, r) = alpha * uncached_prefill_blocks(w, r) + beta * active_load(w),
+    where active_load(w) = active_decode_blocks + active_prefill_blocks + active_seqs
+    (reserving in-flight prefill and sequence slots immediately upon admission).
 
     Special cases:
       - least_loaded: alpha=0.0, beta=1.0
@@ -149,13 +164,14 @@ class KVBalancedPolicy:
         req: RoutingRequest,
         radix: VersionedPrefixRadixTree,
         tracker: ActiveSlotTracker,
+        eligible_workers: AbstractSet[str] | None = None,
     ) -> list[RouteDecision]:
-        workers = _eligible_workers(tracker, req.policy_version)
+        if req.num_rollouts <= 0:
+            raise ValueError(f"num_rollouts must be > 0, got {req.num_rollouts}")
+        workers = _eligible_workers(tracker, req.policy_version, eligible_workers)
         matched, uncached = _match_and_uncached(req, radix, workers)
 
         def _active_load(w: str) -> int:
-            # Count in-flight prefill blocks, decode blocks, AND active sequences (1 reserved block/seq)
-            # immediately on admission so newly-assigned workers don't look empty before generating 16 tokens.
             wl = workers[w]
             return wl.active_decode_blocks + wl.active_prefill_blocks + wl.active_seqs
 
@@ -174,9 +190,6 @@ class KVBalancedPolicy:
             sc = self.alpha * uncached[w] + self.beta * _active_load(w)
             return [RouteDecision(w, req.num_rollouts, matched[w], uncached[w], sc)]
 
-        # Evaluate candidate split factors m in {1, 2, 4} where m | G and m <= W.
-        # Marginal objective balances extra prefill blocks across the m workers against
-        # peak per-worker decode pressure (existing active load + added group decode blocks).
         est_decode_blocks_per_seq = max(1.0, (req.est_decode_tokens or 128.0) / self.block_size)
         best_m = 1
         best_obj = float("inf")

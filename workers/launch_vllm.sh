@@ -1,23 +1,51 @@
 #!/usr/bin/env bash
-# Launch W independent vLLM rollout workers (1 GPU per worker) with prefix caching enabled.
+# Launch W independent vLLM rollout workers (1 GPU per worker) with 16-token prefix caching & dev cache-reset hook.
 # Usage: bash workers/launch_vllm.sh [NUM_WORKERS=2] [BASE_PORT=8001] [MODEL=allenai/OLMo-2-0425-1B]
 set -euo pipefail
 
 NUM_WORKERS=${1:-2}
 BASE_PORT=${2:-8001}
 MODEL=${3:-allenai/OLMo-2-0425-1B}
+GPU_MEM_UTIL=${GPU_MEM_UTIL:-0.90}
+MAX_MODEL_LEN=${MAX_MODEL_LEN:-4096}
 LOG_DIR=${LOG_DIR:-results/worker_logs}
 mkdir -p "$LOG_DIR"
 
+# Respect parent CUDA_VISIBLE_DEVICES if set, otherwise use 0..NUM_WORKERS-1
+if [ -n "${CUDA_VISIBLE_DEVICES:-}" ]; then
+  IFS=',' read -r -a GPUS <<< "$CUDA_VISIBLE_DEVICES"
+else
+  GPUS=()
+  for ((i = 0; i < NUM_WORKERS; i++)); do GPUS+=("$i"); done
+fi
+
+PIDS=()
 for ((i = 0; i < NUM_WORKERS; i++)); do
   PORT=$((BASE_PORT + i))
-  echo "Launching vLLM worker w${i} on GPU ${i}, port ${PORT} (${MODEL})..."
-  CUDA_VISIBLE_DEVICES=$i nohup python3 -m vllm.entrypoints.openai.api_server \
+  GPU_ID=${GPUS[$i]}
+  echo "Launching vLLM worker w${i} on GPU ${GPU_ID}, port ${PORT} (${MODEL})..."
+  CUDA_VISIBLE_DEVICES=$GPU_ID VLLM_SERVER_DEV_MODE=1 nohup python3 -m vllm.entrypoints.openai.api_server \
     --model "$MODEL" \
     --dtype bfloat16 \
+    --block-size 16 \
     --enable-prefix-caching \
+    --gpu-memory-utilization "$GPU_MEM_UTIL" \
+    --max-model-len "$MAX_MODEL_LEN" \
     --port "$PORT" \
     --host 127.0.0.1 \
     > "${LOG_DIR}/worker_${i}.log" 2>&1 &
+  PIDS+=("$!")
 done
-echo "Started ${NUM_WORKERS} workers on ports ${BASE_PORT}..$((BASE_PORT + NUM_WORKERS - 1))."
+
+printf "%s\n" "${PIDS[@]}" > "${LOG_DIR}/worker_pids.txt"
+echo "Started ${NUM_WORKERS} workers (PIDs: ${PIDS[*]}). Waiting for /health readiness..."
+for ((i = 0; i < NUM_WORKERS; i++)); do
+  PORT=$((BASE_PORT + i))
+  for _ in $(seq 1 90); do
+    if curl -sf "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+      echo "  w${i} (port ${PORT}) READY"
+      break
+    fi
+    sleep 2
+  done
+done

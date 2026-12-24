@@ -34,3 +34,12 @@ Phase 0 sweep (`results/sim_phase0/sweep_summary.json`, 20 steps, `W=4` workers,
 1. Review Phase 0 findings and decide whether to initialize git for `grpo-router/` and add `router/server.py` (async HTTP router for vLLM/SGLang workers).
 2. When ready for GPU Phase 1, rent a 2x or 4x cheap GPU node to profile `OLMo-2-0425-1B` prefill/decode latency curves and calibrate `LatencyModel`.
 3. Run real multi-GPU benchmark comparing `rr_group`, `least_loaded`, `pure_prefix`, `kv_balanced`, LPT scheduling, and 1-step-async versioned routing.
+
+
+## Adversarial Audit Fixes & Honest Re-Sweep (2026-12-24)
+Fixed all 10 Critical + Moderate findings from the adversarial code audit:
+1. `router/server.py`: added SSE streaming (`stream=True`) for live `finish_prefill` (real TTFT) and `advance_decode` updates, direct `token_ids` forwarding to vLLM `/v1/completions`, bounded leaf-first per-worker LRU, atomic `bump_version` + optional `/reset_prefix_cache` hook, structured HTTP 400/502/503 JSON errors, OpenAI param pass-through, and `engine.close()`.
+2. `router/radix.py` & `router/tracker.py` & `router/policy.py`: iterative post-order `_remove_worker_subtree` (safe past 20k tokens), `eligible_workers` filtering in `route()`, and `policy_version` / non-negative guards in `admit()`.
+3. `workers/launch_vllm.sh`: pinned `--block-size 16`, `--gpu-memory-utilization`, `--max-model-len`, `VLLM_SERVER_DEV_MODE=1`, parent `CUDA_VISIBLE_DEVICES` support, PID logging, and `/health` wait loop.
+4. `sim/replay_sim.py`: leaf-first LRU + descendant sync, prefill cache re-check at job start, shared prompt KV in `decode_step_time_s`, zero oracle leak (causal rolling EMA for `fifo`/`allow_split`, calibrated `r=0.57` noisy predictor for `lpt_est_decode`), true group-level `p50/p95/p99` latency, staggered 1-by-1 drain-then-sync in `async_1step`, and strict GPU-second time conservation (`prefill + decode + idle + sync == W * wall`).
+5. **20/20 unit + live HTTP/SSE tests pass (`2.65s`).** Honest Phase 0 sweep updated in `results/sim_phase0/sweep_summary.json` and `README.md`.

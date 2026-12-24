@@ -42,8 +42,9 @@ def test_lru_eviction_syncs_radix_tree():
     cfg_large = SimConfig(num_workers=2, kv_capacity_blocks=4096, policy_name="rr_group", max_steps=1, group_size=4)
     r_tiny = run_simulation(steps, cfg_tiny)
     r_large = run_simulation(steps, cfg_large)
-    assert r_tiny["prefix_hit_rate"] == 0.0
-    assert r_large["prefix_hit_rate"] >= 0.35
+    # Leaf-first LRU with capacity=1 keeps at most 1 root block (1/20 = 5% max hit rate) vs large cache
+    assert r_tiny["prefix_hit_rate"] <= 0.05
+    assert r_large["prefix_hit_rate"] >= 0.50
 
 
 def test_async_version_rollover_no_stale_hits():
@@ -52,3 +53,13 @@ def test_async_version_rollover_no_stale_hits():
     res = run_simulation(steps, cfg)
     assert res["completed_rollouts"] == 3 * 8 * 4
     assert 0.0 <= res["bubble_fraction"] <= 1.0
+
+
+def test_time_conservation_and_async_mean_step_makespan():
+    steps = _tiny_steps(4, 8, 4)
+    for emode in ("sync", "async_1step"):
+        cfg = SimConfig(num_workers=4, policy_name="kv_balanced", exec_mode=emode, max_steps=4, group_size=4)
+        res = run_simulation(steps, cfg)
+        accounted = res["prefill_gpu_s"] + res["decode_gpu_s"] + res["idle_gpu_s"] + res["sync_gpu_s"]
+        assert abs(accounted - 4 * res["rollout_wall_s"]) < 1e-2
+        assert abs(res["mean_step_makespan_s"] - res["rollout_wall_s"] / 4.0) < 1e-3

@@ -154,15 +154,20 @@ class VersionedPrefixRadixTree:
         return tuple(sorted(self._roots.keys()))
 
     def _remove_worker_subtree(self, node: _Node, worker_id: str) -> int:
+        """Iterative post-order traversal to avoid RecursionError on >16k-token prompts."""
         removed = 0
-        if worker_id in node.workers:
-            node.workers.remove(worker_id)
-            removed += 1
-        empty_keys: list[BlockHash] = []
-        for h, child in node.children.items():
-            removed += self._remove_worker_subtree(child, worker_id)
-            if not child.workers and not child.children:
-                empty_keys.append(h)
-        for h in empty_keys:
-            del node.children[h]
+        stack: list[tuple[_Node, bool]] = [(node, False)]
+        while stack:
+            cur, visited = stack.pop()
+            if not visited:
+                stack.append((cur, True))
+                for child in cur.children.values():
+                    stack.append((child, False))
+            else:
+                if worker_id in cur.workers:
+                    cur.workers.remove(worker_id)
+                    removed += 1
+                empty_keys = [h for h, ch in cur.children.items() if not ch.workers and not ch.children]
+                for h in empty_keys:
+                    del cur.children[h]
         return removed

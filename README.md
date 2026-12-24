@@ -4,7 +4,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](#quick-start)
 [![Dependencies: None](https://img.shields.io/badge/dependencies-stdlib%20only-success.svg)](#architecture)
-[![Tests](https://img.shields.io/badge/tests-17%20passing-brightgreen.svg)](#quick-start)
+[![Tests](https://img.shields.io/badge/tests-20%20passing-brightgreen.svg)](#quick-start)
 [![Companion Study](https://img.shields.io/badge/traces-grpo--dissected-111827.svg)](https://github.com/nikhilkuniyil/grpo-dissected)
 
 > **Why GRPO + Dynamo?** Rollout generation consumes 60–85% of GRPO wall-clock time and hits the exact bottlenecks KV-aware routing solves: **shared prefixes** across groups/turns, **heavy-tailed decode stragglers** (wrong math chains ramble 50–70 tokens longer than right ones), and **periodic policy weight updates** requiring versioned KV cache invalidation.
@@ -44,20 +44,18 @@ On GRPO Policy Weight Update:
 
 ## Phase 0 Simulation Results (Real `OLMo-2-1B` GSM8K Traces)
 
-Replaying 20 steps of real `G=8` rollout traces extracted from [`grpo-dissected`](https://github.com/nikhilkuniyil/grpo-dissected) (`W=4` workers, finite per-worker LRU caches synced to the radix tree, analytical latency model pending Phase 1 GPU calibration):
+Replaying 20 steps of real `G=8` rollout traces extracted from [`grpo-dissected`](https://github.com/nikhilkuniyil/grpo-dissected) (`W=4` workers, leaf-first finite LRU caches synced to the radix tree, apples-to-apples group-level `p95` latency, zero oracle leakage, exact GPU-second time conservation):
 
-| Experiment | Configuration | Rollout Wall (s) | Bubble % | Prefix Hit % | Throughput (tok/s) | Key Finding |
-|---|---|---:|---:|---:|---:|---|
-| **H1 (Regime A, `P≈384`)** | `rr_rollout` (strawman) | 285.10 | 2.1% | 83.2% | 2,148 | 3.3× slower — never use as sole baseline |
-| | `rr_group` (honest baseline) | 90.08 | 16.0% | 64.4% | 6,800 | Strong baseline when 1 short prefix is shared |
-| | `kv_balanced (α=1.0)` | **87.46** | 17.5% | 64.4% | **7,003** | `-2.9%` vs. `rr_group` |
-| **H2 (Regime B, `P=2,048`)** | `rr_group` | 239.55 | 16.2% | 51.2% | 6,392 | Misses multi-bucket prefix reuse |
-| | `pure_prefix` | 226.89 | 24.6% | 72.2% | 6,749 | High cache hit, higher straggler bubble |
-| | `kv_balanced (α=1.0)` | **226.39** | **19.9%** | 62.9% | **6,764** | Beats `rr_group` & `least_loaded`, trims bubble |
-| **H3 (LPT Scheduling)** | `kv_balanced` + `lpt_est_decode` (Regime A) | **74.52** | **8.7%** | 64.4% | **8,220** | **`-14.8%` makespan**, cuts bubble in half |
-| | `kv_balanced` + `lpt_est_decode` (Regime B) | **200.79** | **13.6%** | 61.9% | **7,626** | **`-11.3%` makespan** (prompt len alone fails) |
-| **H4 (Group Split, `G=16`)** | `kv_balanced_split` (Regime A) | 153.58 vs 107.27 | **4.6%** | 75.4% | 8,003 | Slashes p95 (`2.41s`), hurts batching makespan |
-| **H5 (Async Pipelining)** | `async_1step` versioned radix (Regime B) | **145.29** | **3.2%** | **70.4%** | **10,540** | **`-35.8%` wall time**, `+55.8%` throughput |
+| Experiment | Configuration | Rollout Wall (s) | Group p95 (s) | Bubble % | Prefix Hit % | Throughput (tok/s) | Key Finding |
+|---|---|---:|---:|---:|---:|---:|---|
+| **H1 (Regime A, `P≈384`)** | `rr_rollout` (strawman) | 145.06 | 6.81 | 8.3% | 96.7% | 4,222 | 1.44× slower — never use as sole baseline |
+| | `rr_group` (honest baseline) | **100.58** | 4.52 | 14.0% | 75.1% | **6,090** | Ties dynamic routers under tight `max_inflight=2` cap |
+| | `kv_balanced (α=1.0)` | 101.01 | 4.50 | 14.4% | 75.1% | 6,064 | Tight admission caps leave only 1 free worker at a time |
+| **H2 (Regime B, `P=2,048`)** | `rr_group` / `kv_balanced` | 282.6–284.4 | 12.66 | 13.5–14.0% | 54.8–55.0% | 5,384–5,418 | Saturation collapses policy choice unless headroom (`W≥8` or higher cap) exists |
+| **H3 (LPT Scheduling)** | `kv_balanced` + `lpt_est_decode` (`r=0.57`, A) | **89.54** | **4.42** | **6.4%** | 75.1% | **6,841** | **`-11.4%` makespan**, cuts bubble >2× (zero oracle leak!) |
+| | `kv_balanced` + `lpt_est_decode` (`r=0.57`, B) | **253.10** | **12.49** | **6.0%** | 53.9% | **6,050** | **`-11.0%` makespan** (~73% of oracle `-15.0%`) |
+| **H4 (Group Split, `G=16`)** | `kv_balanced_split` vs intact (A / B) | 125.9 vs 116.9 | 5.81 vs 5.28 | 12.4% | 76.6% | 9,761 | Honest negative: splitting hurts batching & group p95 under saturation |
+| **H5 (Async Pipelining)** | `async_1step` staggered drain-sync (B) | **249.48** | **7.08** | **0.5%** | 54.7% | **6,138** | **`-12.3%` wall time**, **`-44%` group p95**, bubble `14.0% → 0.5%` |
 
 ---
 

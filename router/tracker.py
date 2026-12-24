@@ -67,9 +67,18 @@ class ActiveSlotTracker:
     def admit(self, req: ActiveRequest) -> None:
         if req.req_id in self._requests:
             raise ValueError(f"duplicate req_id {req.req_id!r}")
-        if req.num_seqs <= 0 or req.uncached_prefill_blocks < 0 or req.decode_blocks < 0:
+        if (
+            req.num_seqs <= 0
+            or req.uncached_prefill_blocks < 0
+            or req.cached_prefix_blocks < 0
+            or req.decode_blocks < 0
+        ):
             raise ValueError(f"invalid request counts: {req}")
         w = self._get_worker(req.worker_id)
+        if req.policy_version != w.policy_version:
+            raise ValueError(
+                f"policy_version mismatch: req={req.policy_version} != worker {req.worker_id}={w.policy_version}"
+            )
         self._requests[req.req_id] = req
         w.active_prefill_blocks += req.uncached_prefill_blocks
         w.active_decode_blocks += req.decode_blocks
