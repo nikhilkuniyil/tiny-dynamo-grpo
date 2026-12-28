@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 385" width="920" height="385" style="background:#ffffff;font-family:Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<text x="460.0" y="24" text-anchor="middle" font-size="15.5" font-weight="700" fill="#111827">RTX 3090 Hardware Profile: Prefix-Cache Prefill Speedup &amp; Decode Batch Scaling (OLMo-2-1B)</text>
+<text x="257.0" y="52.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#111827">A. Cold vs. Warm Prefix-Cache TTFT</text>
+<line x1="72" y1="303.0" x2="442" y2="303.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="64" y="307.0" text-anchor="end" font-size="11" fill="#6b7280">0 ms</text>
+<line x1="72" y1="256.0" x2="442" y2="256.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="64" y="260.0" text-anchor="end" font-size="11" fill="#6b7280">30 ms</text>
+<line x1="72" y1="209.0" x2="442" y2="209.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="64" y="213.0" text-anchor="end" font-size="11" fill="#6b7280">60 ms</text>
+<line x1="72" y1="162.0" x2="442" y2="162.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="64" y="166.0" text-anchor="end" font-size="11" fill="#6b7280">90 ms</text>
+<line x1="72" y1="115.0" x2="442" y2="115.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="64" y="119.0" text-anchor="end" font-size="11" fill="#6b7280">120 ms</text>
+<line x1="72" y1="68.0" x2="442" y2="68.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="64" y="72.0" text-anchor="end" font-size="11" fill="#6b7280">150 ms</text>
+<line x1="118.2" y1="68" x2="118.2" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="118.2" y="321" text-anchor="middle" font-size="11" fill="#6b7280">P=384</text>
+<line x1="210.8" y1="68" x2="210.8" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="210.8" y="321" text-anchor="middle" font-size="11" fill="#6b7280">P=1024</text>
+<line x1="303.2" y1="68" x2="303.2" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="303.2" y="321" text-anchor="middle" font-size="11" fill="#6b7280">P=2048</text>
+<line x1="395.8" y1="68" x2="395.8" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="395.8" y="321" text-anchor="middle" font-size="11" fill="#6b7280">P=3584</text>
+<line x1="72" y1="303" x2="442" y2="303" stroke="#374151" stroke-width="1.2"/>
+<line x1="72" y1="68" x2="72" y2="303" stroke="#374151" stroke-width="1.2"/>
+<text x="257.0" y="341" text-anchor="middle" font-size="11.5" fill="#374151">Prompt length (tokens)</text>
+<text transform="translate(28,185.5) rotate(-90)" text-anchor="middle" font-size="11.5" fill="#374151">Time to First Token (ms)</text>
+<rect x="88.5" y="272.6" width="27.8" height="30.4" rx="3" fill="#dc2626" opacity="0.82"/>
+<rect x="120.2" y="289.3" width="27.8" height="13.7" rx="3" fill="#059669" opacity="0.88"/>
+<text x="102.4" y="267.6" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626">19.4</text>
+<text x="134.1" y="284.3" text-anchor="middle" font-size="10" font-weight="600" fill="#059669">8.7</text>
+<text x="118.2" y="252.6" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">2.2x</text>
+<rect x="181.0" y="232.2" width="27.8" height="70.8" rx="3" fill="#dc2626" opacity="0.82"/>
+<rect x="212.8" y="287.8" width="27.8" height="15.2" rx="3" fill="#059669" opacity="0.88"/>
+<text x="194.9" y="227.2" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626">45.2</text>
+<text x="226.6" y="282.8" text-anchor="middle" font-size="10" font-weight="600" fill="#059669">9.7</text>
+<text x="210.8" y="212.2" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">4.7x</text>
+<rect x="273.5" y="182.4" width="27.8" height="120.6" rx="3" fill="#dc2626" opacity="0.82"/>
+<rect x="305.2" y="286.0" width="27.8" height="17.0" rx="3" fill="#059669" opacity="0.88"/>
+<text x="287.4" y="177.4" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626">77.0</text>
+<text x="319.1" y="281.0" text-anchor="middle" font-size="10" font-weight="600" fill="#059669">10.9</text>
+<text x="303.2" y="162.4" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">7.1x</text>
+<rect x="366.0" y="88.4" width="27.8" height="214.6" rx="3" fill="#dc2626" opacity="0.82"/>
+<rect x="397.8" y="282.8" width="27.8" height="20.2" rx="3" fill="#059669" opacity="0.88"/>
+<text x="379.9" y="83.4" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626">137.0</text>
+<text x="411.6" y="277.8" text-anchor="middle" font-size="10" font-weight="600" fill="#059669">12.9</text>
+<text x="395.8" y="68.4" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">10.6x</text>
+<text x="710.0" y="52.0" text-anchor="middle" font-size="13.5" font-weight="600" fill="#111827">B. Decode Throughput &amp; ITL vs. Batch Size</text>
+<line x1="525" y1="303.0" x2="895" y2="303.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="517" y="307.0" text-anchor="end" font-size="11" fill="#6b7280">0</text>
+<line x1="525" y1="256.0" x2="895" y2="256.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="517" y="260.0" text-anchor="end" font-size="11" fill="#6b7280">1,000</text>
+<line x1="525" y1="209.0" x2="895" y2="209.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="517" y="213.0" text-anchor="end" font-size="11" fill="#6b7280">2,000</text>
+<line x1="525" y1="162.0" x2="895" y2="162.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="517" y="166.0" text-anchor="end" font-size="11" fill="#6b7280">3,000</text>
+<line x1="525" y1="115.0" x2="895" y2="115.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="517" y="119.0" text-anchor="end" font-size="11" fill="#6b7280">4,000</text>
+<line x1="525" y1="68.0" x2="895" y2="68.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="517" y="72.0" text-anchor="end" font-size="11" fill="#6b7280">5,000</text>
+<line x1="562.0" y1="68" x2="562.0" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="562.0" y="321" text-anchor="middle" font-size="11" fill="#6b7280">B=1</text>
+<line x1="636.0" y1="68" x2="636.0" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="636.0" y="321" text-anchor="middle" font-size="11" fill="#6b7280">B=4</text>
+<line x1="710.0" y1="68" x2="710.0" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="710.0" y="321" text-anchor="middle" font-size="11" fill="#6b7280">B=8</text>
+<line x1="784.0" y1="68" x2="784.0" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="784.0" y="321" text-anchor="middle" font-size="11" fill="#6b7280">B=16</text>
+<line x1="858.0" y1="68" x2="858.0" y2="303" stroke="#e5e7eb" stroke-width="1"/>
+<text x="858.0" y="321" text-anchor="middle" font-size="11" fill="#6b7280">B=32</text>
+<line x1="525" y1="303" x2="895" y2="303" stroke="#374151" stroke-width="1.2"/>
+<line x1="525" y1="68" x2="525" y2="303" stroke="#374151" stroke-width="1.2"/>
+<text x="710.0" y="341" text-anchor="middle" font-size="11.5" fill="#374151">Concurrent decode sequences (1 GPU)</text>
+<text transform="translate(481,185.5) rotate(-90)" text-anchor="middle" font-size="11.5" fill="#374151">Aggregate decode tok/s</text>
+<rect x="542.8" y="290.0" width="38.5" height="13.0" rx="3" fill="#2563eb" opacity="0.84"/>
+<text x="562.0" y="274.0" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">276</text>
+<text x="562.0" y="286.0" text-anchor="middle" font-size="9.5" fill="#6b7280">3.62ms</text>
+<rect x="616.8" y="255.9" width="38.5" height="47.1" rx="3" fill="#2563eb" opacity="0.84"/>
+<text x="636.0" y="239.9" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">1,003</text>
+<text x="636.0" y="251.9" text-anchor="middle" font-size="9.5" fill="#6b7280">3.99ms</text>
+<rect x="690.8" y="216.7" width="38.5" height="86.3" rx="3" fill="#2563eb" opacity="0.84"/>
+<text x="710.0" y="200.7" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">1,835</text>
+<text x="710.0" y="212.7" text-anchor="middle" font-size="9.5" fill="#6b7280">4.36ms</text>
+<rect x="764.8" y="163.9" width="38.5" height="139.1" rx="3" fill="#2563eb" opacity="0.84"/>
+<text x="784.0" y="147.9" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">2,959</text>
+<text x="784.0" y="159.9" text-anchor="middle" font-size="9.5" fill="#6b7280">5.41ms</text>
+<rect x="838.8" y="85.8" width="38.5" height="217.2" rx="3" fill="#2563eb" opacity="0.84"/>
+<text x="858.0" y="69.8" text-anchor="middle" font-size="10" font-weight="700" fill="#2563eb">4,622</text>
+<text x="858.0" y="81.8" text-anchor="middle" font-size="9.5" fill="#6b7280">6.92ms</text>
+<rect x="130" y="356" width="12" height="12" rx="2" fill="#dc2626" opacity="0.82"/>
+<text x="148" y="366" font-size="11" fill="#111827">Cold prefill TTFT</text>
+<rect x="275" y="356" width="12" height="12" rx="2" fill="#059669" opacity="0.88"/>
+<text x="293" y="366" font-size="11" fill="#111827">Warm prefix-cache TTFT</text>
+<rect x="525" y="356" width="12" height="12" rx="2" fill="#2563eb" opacity="0.84"/>
+<text x="543" y="366" font-size="11" fill="#111827">Aggregate tok/s (median ITL labeled)</text>
+</svg>

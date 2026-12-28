@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 360" width="880" height="360" style="background:#ffffff;font-family:Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<text x="440.0" y="24" text-anchor="middle" font-size="15.5" font-weight="700" fill="#111827">Sync Step Barrier vs. 1-Step-Async Versioned Radix Tree (Live 4x RTX 3090, P=2,048)</text>
+<rect x="34.0" y="54" width="185" height="278" rx="8" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1.2"/>
+<text x="126.5" y="74" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">Rollout Wall Time</text>
+<text x="126.5" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">-17.3%</text>
+<rect x="61.8" y="139.0" width="48" height="124.0" rx="4" fill="#64748b" opacity="0.82"/>
+<rect x="143.2" y="160.4" width="48" height="102.6" rx="4" fill="#2563eb" opacity="0.90"/>
+<text x="85.8" y="133.0" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">108.2s</text>
+<text x="167.2" y="154.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2563eb">89.5s</text>
+<text x="85.8" y="279.0" text-anchor="middle" font-size="10" fill="#6b7280">Sync</text>
+<text x="167.2" y="279.0" text-anchor="middle" font-size="10" font-weight="600" fill="#2563eb">Async 1-step</text>
+<rect x="243.0" y="54" width="185" height="278" rx="8" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1.2"/>
+<text x="335.5" y="74" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">Group p95 Latency</text>
+<text x="335.5" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">-26.0%</text>
+<rect x="270.8" y="139.0" width="48" height="124.0" rx="4" fill="#64748b" opacity="0.82"/>
+<rect x="352.2" y="171.2" width="48" height="91.8" rx="4" fill="#2563eb" opacity="0.90"/>
+<text x="294.8" y="133.0" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">16.7s</text>
+<text x="376.2" y="165.2" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2563eb">12.3s</text>
+<text x="294.8" y="279.0" text-anchor="middle" font-size="10" fill="#6b7280">Sync</text>
+<text x="376.2" y="279.0" text-anchor="middle" font-size="10" font-weight="600" fill="#2563eb">Async 1-step</text>
+<rect x="452.0" y="54" width="185" height="278" rx="8" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1.2"/>
+<text x="544.5" y="74" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">p95 TTFT</text>
+<text x="544.5" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">-85.0%</text>
+<rect x="479.8" y="139.0" width="48" height="124.0" rx="4" fill="#64748b" opacity="0.82"/>
+<rect x="561.2" y="244.4" width="48" height="18.6" rx="4" fill="#2563eb" opacity="0.90"/>
+<text x="503.8" y="133.0" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">481ms</text>
+<text x="585.2" y="238.4" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2563eb">72ms</text>
+<text x="503.8" y="279.0" text-anchor="middle" font-size="10" fill="#6b7280">Sync</text>
+<text x="585.2" y="279.0" text-anchor="middle" font-size="10" font-weight="600" fill="#2563eb">Async 1-step</text>
+<rect x="661.0" y="54" width="185" height="278" rx="8" fill="#f9fafb" stroke="#e5e7eb" stroke-width="1.2"/>
+<text x="753.5" y="74" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111827">Throughput</text>
+<text x="753.5" y="92" text-anchor="middle" font-size="11.5" font-weight="700" fill="#059669">+20.9%</text>
+<rect x="688.8" y="160.4" width="48" height="102.6" rx="4" fill="#64748b" opacity="0.82"/>
+<rect x="770.2" y="139.0" width="48" height="124.0" rx="4" fill="#2563eb" opacity="0.90"/>
+<text x="712.8" y="154.4" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">6,266tok/s</text>
+<text x="794.2" y="133.0" text-anchor="middle" font-size="10.5" font-weight="700" fill="#2563eb">7,574tok/s</text>
+<text x="712.8" y="279.0" text-anchor="middle" font-size="10" fill="#6b7280">Sync</text>
+<text x="794.2" y="279.0" text-anchor="middle" font-size="10" font-weight="600" fill="#2563eb">Async 1-step</text>
+<text x="440.0" y="346" text-anchor="middle" font-size="11" fill="#6b7280">Prefix hit rate also rose from 40.6% (sync global flush) to 56.9% (rolling per-worker version bump).</text>
+</svg>

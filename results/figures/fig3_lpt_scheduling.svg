@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360" width="720" height="360" style="background:#ffffff;font-family:Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<text x="360.0" y="24" text-anchor="middle" font-size="15.5" font-weight="700" fill="#111827">Difficulty-Aware LPT Scheduling on 4x RTX 3090 (Sync GRPO, P=2,048)</text>
+<text x="420.0" y="54" text-anchor="middle" font-size="12.5" fill="#6b7280">Noisy r=0.57 predictor (matching grpo-dissected Layer-10 probe) captures 88% of oracle speedup</text>
+<line x1="200.0" y1="68" x2="200.0" y2="293" stroke="#e5e7eb" stroke-width="1"/>
+<text x="200.0" y="311" text-anchor="middle" font-size="11" fill="#6b7280">100s</text>
+<line x1="310.0" y1="68" x2="310.0" y2="293" stroke="#e5e7eb" stroke-width="1"/>
+<text x="310.0" y="311" text-anchor="middle" font-size="11" fill="#6b7280">110s</text>
+<line x1="420.0" y1="68" x2="420.0" y2="293" stroke="#e5e7eb" stroke-width="1"/>
+<text x="420.0" y="311" text-anchor="middle" font-size="11" fill="#6b7280">120s</text>
+<line x1="530.0" y1="68" x2="530.0" y2="293" stroke="#e5e7eb" stroke-width="1"/>
+<text x="530.0" y="311" text-anchor="middle" font-size="11" fill="#6b7280">130s</text>
+<line x1="640.0" y1="68" x2="640.0" y2="293" stroke="#e5e7eb" stroke-width="1"/>
+<text x="640.0" y="311" text-anchor="middle" font-size="11" fill="#6b7280">140s</text>
+<text x="420.0" y="333" text-anchor="middle" font-size="11.5" fill="#374151">6-step rollout wall time (seconds, lower is faster)</text>
+<line x1="515.3" y1="68" x2="515.3" y2="293" stroke="#6b7280" stroke-width="1.2" stroke-dasharray="4,3"/>
+<text x="190" y="100.1" text-anchor="end" font-size="11.5" font-weight="500" fill="#111827">FIFO (baseline)</text>
+<rect x="200" y="80.0" width="315.3" height="32.2" rx="4" fill="#64748b" opacity="0.88"/>
+<text x="523.3" y="100.1" font-size="11" font-weight="700" fill="#64748b">128.7s (baseline)</text>
+<text x="190" y="156.4" text-anchor="end" font-size="11.5" font-weight="500" fill="#111827">LPT: prompt length</text>
+<rect x="200" y="136.2" width="341.3" height="32.2" rx="4" fill="#dc2626" opacity="0.88"/>
+<text x="549.3" y="156.4" font-size="11" font-weight="700" fill="#dc2626">131.0s (+1.8%)</text>
+<text x="190" y="212.6" text-anchor="end" font-size="11.5" font-weight="700" fill="#111827">LPT: r=0.57 probe</text>
+<rect x="200" y="192.5" width="188.1" height="32.2" rx="4" fill="#059669" opacity="0.88"/>
+<text x="396.1" y="212.6" font-size="11" font-weight="700" fill="#059669">117.1s (-9.0%)</text>
+<text x="190" y="268.9" text-anchor="end" font-size="11.5" font-weight="500" fill="#111827">LPT: oracle (upper bound)</text>
+<rect x="200" y="248.8" width="171.0" height="32.2" rx="4" fill="#2563eb" opacity="0.88"/>
+<text x="379.0" y="268.9" font-size="11" font-weight="700" fill="#2563eb">115.5s (-10.2%)</text>
+</svg>
