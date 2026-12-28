@@ -1,0 +1,103 @@
+{
+  "exp": "exp3_lpt",
+  "workers": {
+    "w0": "http://127.0.0.1:8001",
+    "w1": "http://127.0.0.1:8002",
+    "w2": "http://127.0.0.1:8003",
+    "w3": "http://127.0.0.1:8004"
+  },
+  "rows": [
+    {
+      "policy": "kv_balanced_a1",
+      "order_mode": "fifo",
+      "exec_mode": "sync",
+      "max_concurrency": 8,
+      "num_workers": 4,
+      "steps": 6,
+      "groups": 192,
+      "rollout_wall_s": 128.66,
+      "mean_step_s": 21.443,
+      "p50_group_latency_s": 11.098,
+      "p95_group_latency_s": 19.108,
+      "ttft_p50_s": 0.0348,
+      "ttft_p95_s": 0.1956,
+      "prefix_hit_rate": 0.5894,
+      "throughput_tok_s": 5267.3,
+      "worker_counts": {
+        "w0": 44,
+        "w1": 48,
+        "w2": 49,
+        "w3": 51
+      }
+    },
+    {
+      "policy": "kv_balanced_a1",
+      "order_mode": "lpt_prompt_len",
+      "exec_mode": "sync",
+      "max_concurrency": 8,
+      "num_workers": 4,
+      "steps": 6,
+      "groups": 192,
+      "rollout_wall_s": 131.031,
+      "mean_step_s": 21.839,
+      "p50_group_latency_s": 11.845,
+      "p95_group_latency_s": 19.635,
+      "ttft_p50_s": 0.0347,
+      "ttft_p95_s": 0.1826,
+      "prefix_hit_rate": 0.5996,
+      "throughput_tok_s": 5172.0,
+      "worker_counts": {
+        "w0": 41,
+        "w1": 46,
+        "w2": 51,
+        "w3": 54
+      }
+    },
+    {
+      "policy": "kv_balanced_a1",
+      "order_mode": "lpt_est_decode",
+      "exec_mode": "sync",
+      "max_concurrency": 8,
+      "num_workers": 4,
+      "steps": 6,
+      "groups": 192,
+      "rollout_wall_s": 117.1,
+      "mean_step_s": 19.517,
+      "p50_group_latency_s": 12.517,
+      "p95_group_latency_s": 19.926,
+      "ttft_p50_s": 0.0348,
+      "ttft_p95_s": 0.1788,
+      "prefix_hit_rate": 0.5589,
+      "throughput_tok_s": 5787.2,
+      "worker_counts": {
+        "w0": 54,
+        "w1": 43,
+        "w2": 41,
+        "w3": 54
+      }
+    },
+    {
+      "policy": "kv_balanced_a1",
+      "order_mode": "lpt_oracle",
+      "exec_mode": "sync",
+      "max_concurrency": 8,
+      "num_workers": 4,
+      "steps": 6,
+      "groups": 192,
+      "rollout_wall_s": 115.547,
+      "mean_step_s": 19.258,
+      "p50_group_latency_s": 14.593,
+      "p95_group_latency_s": 19.741,
+      "ttft_p50_s": 0.0343,
+      "ttft_p95_s": 0.1785,
+      "prefix_hit_rate": 0.6047,
+      "throughput_tok_s": 5865.0,
+      "worker_counts": {
+        "w0": 38,
+        "w1": 46,
+        "w2": 53,
+        "w3": 55
+      }
+    }
+  ]
+}

@@ -43,3 +43,29 @@ Fixed all 10 Critical + Moderate findings from the adversarial code audit:
 3. `workers/launch_vllm.sh`: pinned `--block-size 16`, `--gpu-memory-utilization`, `--max-model-len`, `VLLM_SERVER_DEV_MODE=1`, parent `CUDA_VISIBLE_DEVICES` support, PID logging, and `/health` wait loop.
 4. `sim/replay_sim.py`: leaf-first LRU + descendant sync, prefill cache re-check at job start, shared prompt KV in `decode_step_time_s`, zero oracle leak (causal rolling EMA for `fifo`/`allow_split`, calibrated `r=0.57` noisy predictor for `lpt_est_decode`), true group-level `p50/p95/p99` latency, staggered 1-by-1 drain-then-sync in `async_1step`, and strict GPU-second time conservation (`prefill + decode + idle + sync == W * wall`).
 5. **20/20 unit + live HTTP/SSE tests pass (`2.65s`).** Honest Phase 0 sweep updated in `results/sim_phase0/sweep_summary.json` and `README.md`.
+
+
+## Phase 1 COMPLETE: Live 4x NVIDIA RTX 3090 Multi-GPU Benchmarks (2026-12-28; pod 51.89.50.15:12101, 4x RTX 3090 24 GB, vLLM 0.36.0 bf16 `--block-size 16 --enable-prefix-caching`)
+All 6 experiment JSONs pulled to `results/phase1/`:
+1. **Experiment 1 (`results/phase1/gpu_profile.json`):**
+   - Cold vs. warm prefill TTFT: `P=384` `19.4 -> 8.7 ms` (2.2x), `P=1024` `45.2 -> 9.7 ms` (4.7x), `P=2048` `77.0 -> 10.9 ms` (7.1x), `P=3584` `137.0 -> 12.9 ms` (**10.6x**).
+   - Decode median ITL: `B=1` `3.62 ms/tok` (276 tok/s) -> `B=32` `6.92 ms/tok` (4,622 tok/s).
+   - Fitted `LatencyModel`: `t_prefill_overhead_s=0.00578`, `prefill_tok_per_s=27557.1`, `cache_read_tok_per_s=775049.9`, `t_decode_base_s=0.003554`, `c_seq_s=0.000107`.
+2. **Experiment 2A (`results/phase1/exp2_regimeA.json`, real GSM8K `P~384`, `G=8`, 6 steps x 32 prompts):**
+   - `rr_rollout` (strawman): `73.40s`, TTFT p95 `6,183 ms`, `3,693 tok/s` (3.5x slower).
+   - `rr_group` (honest baseline): `21.23s`, TTFT p95 `48 ms`, `12,769 tok/s`.
+   - `kv_balanced_a1`: **`20.99s`**, TTFT p95 `48 ms`, **`12,916 tok/s`** (-1.1% vs `rr_group`; confirms short single-prefix regime is near-optimal under `rr_group`).
+3. **Experiment 2B (`results/phase1/exp2_regimeB.json`, `P=2,048`, 4 shared prefix buckets, `G=8`):**
+   - `rr_group`: `106.02s`, TTFT p95 **`463 ms`**, hit `38.6%`.
+   - `pure_prefix`: **`110.59s` (worst wall time, `6,128 tok/s`)** despite highest hit rate (`48.3%`) — live straggler pileup on cache-hot workers!
+   - `kv_balanced_a1`: **`105.66s` (fastest wall, `6,414 tok/s`), TTFT p95 slashed -42% (`463 ms -> 270 ms`)**, hit `41.2%`.
+4. **Experiment 3 (`results/phase1/exp3_lpt.json`, LPT scheduling in sync GRPO, Regime B, `max_concurrency=8`):**
+   - `fifo`: `128.66s` (`5,267 tok/s`).
+   - `lpt_prompt_len`: **`131.03s` (+1.8% slower)** — prompt length fails as a straggler proxy on live GPUs.
+   - `lpt_est_decode` (`r=0.57` probe-calibrated, zero oracle leak): **`117.10s` (-9.0% live wall-clock speedup, `5,787 tok/s`, +9.9% throughput)** — captures **88%** of `lpt_oracle` (`115.55s`, -10.2%)!
+5. **Experiment 4 (`results/phase1/exp4_split.json`, `G=16` intact vs. split, Regime A):**
+   - `intact`: `36.67s`, p95g `5.40s`, TTFT p95 **`52 ms`**.
+   - `split`: `35.96s` (-1.9%), p95g `5.53s`, TTFT p95 spikes **8x (`52 ms -> 413 ms`)**.
+6. **Experiment 5 (`results/phase1/exp5_async.json`, sync vs. 1-step-async versioned radix tree, Regime B):**
+   - `sync`: `108.15s`, p95g `16.68s`, TTFT p95 `481 ms`, hit `40.6%`, `6,266 tok/s`.
+   - `async_1step` (rolling per-worker version bump): **`89.48s` (-17.3% live wall-clock speedup), p95g -26% (`16.68s -> 12.35s`), TTFT p95 -85% (`481 ms -> 72 ms`), hit `40.6% -> 56.9%`, throughput +20.9% (`7,574 tok/s`)!**

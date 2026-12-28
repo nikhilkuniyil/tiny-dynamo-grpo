@@ -87,7 +87,7 @@ def main() -> None:
     # Warmup
     _stream_completion(a.worker, a.model, [100 + (i % 500) for i in range(64)], max_tokens=8)
 
-    prefill_lengths = [384, 1024, 2048, 4096]
+    prefill_lengths = [384, 1024, 2048, 3584]
     cold_rows, warm_rows = [], []
     for p_len in prefill_lengths:
         toks = [1000 + (i % 2000) for i in range(p_len)]

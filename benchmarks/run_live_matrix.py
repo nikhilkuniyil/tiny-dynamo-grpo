@@ -102,9 +102,8 @@ def run_live_workload(
 
     def _dispatch_group(g: TraceGroup, est_dec: float, arrival_t: float) -> tuple[float, float | None, int, list[str]]:
         toks = _make_token_ids(g)
-        # Controlled length: max_tokens = median/mean or max of group with ignore_eos=True
-        # Using max(completion_lens) ensures every policy runs the exact same straggler work per group
-        target_len = max(1, max(g.completion_lens))
+        # Controlled length: clamp to max_model_len (4096) so no request exceeds vLLM context limit
+        target_len = max(1, min(max(g.completion_lens), 4096 - len(toks) - 16))
         payload = {
             "model": model,
             "token_ids": toks,
