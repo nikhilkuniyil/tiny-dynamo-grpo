@@ -7,35 +7,45 @@
 [![Tests](https://img.shields.io/badge/tests-21%20passing-brightgreen.svg)](#quick-start)
 [![Companion Study](https://img.shields.io/badge/traces-grpo--dissected-111827.svg)](https://github.com/nikhilkuniyil/grpo-dissected)
 
-> **Companion Writeup** (draft in `docs/`):
-> - [*Building a Minimal Dynamo-Style KV Router for GRPO Rollouts (and Benchmarking It on 4× RTX 3090s)*](docs/article3_tiny_dynamo_grpo.md)
-> - **Related RL & Interp Repo:** [`grpo-dissected`](https://github.com/nikhilkuniyil/grpo-dissected) — source of the real `OLMo-2-0425-1B` GSM8K rollout traces and the `r=0.57` solvability probe motivating LPT scheduling.
+> **Companion Writeup:** [*Building a Minimal Dynamo-Style KV Router for GRPO Rollouts (and Benchmarking It on 4× RTX 3090s)*](docs/article3_tiny_dynamo_grpo.md)
+> **Related RL & Interp Repo:** [`grpo-dissected`](https://github.com/nikhilkuniyil/grpo-dissected) — source of the real `OLMo-2-0425-1B` GSM8K rollout traces and the solvability probe motivating LPT scheduling.
+
+---
+
+## Why This Exists
+
+In GRPO (and RLVR post-training generally), autoregressive rollout generation eats **60–85% of wall-clock training time**. Yet most RL tutorials treat rollout generation as a black-box `model.generate()` call, while most LLM serving posts only test synthetic chat traffic.
+
+GRPO rollouts naturally hit the exact bottlenecks KV-aware routers like NVIDIA Dynamo are built to solve—plus one RL-specific twist:
+
+1. **Prefix sharing:** Each prompt spawns a group of $G$ rollouts sharing the exact same prompt prefix (and in long-context or multi-turn reasoning, multiple prompts share 2k–4k token prefixes).
+2. **Decode stragglers:** Reasoning lengths are heavily skewed—wrong math chains ramble much longer than correct ones, leaving some GPUs idle at the step barrier while one GPU finishes a long tail.
+3. **Policy weight updates:** Unlike static inference serving, model weights change every RL step, so cached KV prefixes become stale and must be invalidated cleanly across workers.
+
+This repo implements the core routing ideas in readable, dependency-free Python and tests them against honest baselines on **4 isolated RTX 3090 GPUs running `vLLM`** (replaying real completion-length traces from `grpo-dissected` with controlled token lengths so every policy does identical work).
 
 <p align="center">
-  <img src="results/figures/fig4_sync_vs_async.svg" alt="Sync barrier vs 1-step-async versioned radix tree on live 4x RTX 3090s" width="96%"/>
+  <img src="results/figures/fig4_sync_vs_async.svg" alt="Sync barrier vs 1-step-async versioned radix tree on live 4x RTX 3090s" width="94%"/>
 </p>
 
 ---
 
-## Live 4× RTX 3090 Benchmark Highlights (`vLLM 0.36.0`, `bf16`, `--block-size 16`)
+## What the Experiments Test
 
-All 5 experiments ran across **4 isolated RTX 3090 (24 GB) vLLM workers** (`1` GPU/worker, `--enable-prefix-caching`), replaying real `grpo-dissected` completion-length traces with controlled `ignore_eos=True` token budgets (zero sampling-length confound):
+Rather than comparing only against a weak baseline, the benchmark suite (`benchmarks/`) asks five concrete systems questions on live 4× RTX 3090 hardware:
 
-| Experiment | Configuration | Rollout Wall (s) | Group p95 (s) | TTFT p95 | Hit % | Throughput (tok/s) | Finding |
-|---|---|---:|---:|---:|---:|---:|---|
-| **Exp 1 (Profile)** | Cold → Warm TTFT (`P=384..3584`) | — | — | **8.7–12.9 ms** | — | 4,622 (1 GPU, B=32) | **`2.2× → 10.6×`** prefix-cache prefill speedup |
-| **Exp 2A (`P≈384`)** | `rr_rollout` (strawman) | 73.40 | 11.74 | 6,183 ms | 43.1% | 3,693 | `3.5×` slower — never use as sole baseline |
-| | `rr_group` vs. `kv_balanced (α=1)` | 21.23 vs **20.99** | 2.96 | 48 ms | 43.1% | **12,916** | `rr_group` is already within `1.1%` on 1 short prefix |
-| **Exp 2B (`P=2,048`)** | `rr_group` (baseline) | 106.02 | 15.61 | 463 ms | 38.6% | 6,392 | High TTFT from missed multi-bucket prefixes |
-| | `pure_prefix` | 110.59 | 16.18 | 275 ms | 48.3% | 6,128 | **Worst wall time** — straggler pileup on hot GPUs |
-| | **`kv_balanced (α=1.0)`** | **105.66** | 16.10 | **270 ms** | 41.2% | **6,414** | Fastest wall + **`-42%` TTFT p95** vs. `rr_group` |
-| **Exp 3 (LPT Sync)** | `fifo` vs. `lpt_prompt_len` | 128.66 vs 131.03 | 19.11 | 196 ms | 58.9% | 5,267 | Prompt length fails (`+1.8%` slower) |
-| | **`lpt_est_decode` (`r=0.57`)** | **117.10** | 19.93 | **179 ms** | 55.9% | **5,787** | **`-9.0%` wall time** (`88%` of oracle `-10.2%`!) |
-| **Exp 4 (`G=16` Split)** | Intact vs. `split` (`P≈384`) | 36.67 vs 35.96 | 5.40 vs 5.53 | 52 → **413 ms** | 65.8% | 15,078 | Minor wall gain, **`8×` TTFT spike** from extra prefills |
-| **Exp 5 (Async)** | `sync` vs. **`async_1step`** (`P=2,048`) | 108.15 → **89.48** | 16.68 → **12.35** | 481 → **72 ms** | 40.6 → **56.9%** | **7,574** | **`-17.3%` wall, `-26%` p95g, `-85%` TTFT, `+20.9%` tok/s** |
+1. **Hardware Calibration (`profile_gpu.py`):** How much faster is a warm vLLM prefix-cache hit than a cold prefill across prompt lengths (`384` to `3,584` tokens), and how does decode latency scale with concurrent batch size? *(Prefix caching yields up to a `10.6×` TTFT speedup at long prompts, while decode throughput scales strongly with batch size.)*
+2. **Routing Policies Across Two Regimes (`exp2_regimeA`, `exp2_regimeB`):** Does balanced KV-aware routing actually beat prompt-level Round-Robin (`rr_group`, the honest baseline)?
+   - On **short-prefix GSM8K**, `rr_group` is already within ~1% of optimal once every worker warms the single shared prompt (exposing per-rollout Round-Robin as a `3.5×` strawman).
+   - On **long shared prefixes (`P = 2,048`)**, naive `pure_prefix` routing causes straggler pileups on cache-hot GPUs and posts the *worst* wall time, whereas balanced KV-aware routing (`α = 1.0`) gets the fastest wall time and cuts `p95` TTFT by `42%`.
+3. **Difficulty-Aware LPT Scheduling (`exp3_lpt`):** In synchronous GRPO, can we hide stragglers inside the step barrier by dispatching predicted-hard prompts first? Sorting by prompt length fails, while a realistic noisy predictor calibrated to `grpo-dissected`'s Layer-10 solvability probe (`r = 0.57`, zero oracle leakage) cuts live rollout wall time by **`9.0%`**—capturing `88%` of the oracle upper bound.
+4. **Group Splitting (`exp4_split`):** When $G = 16$, is it better to keep all 16 rollouts on one GPU or split them across workers? Splitting shaves ~2% off wall time but spikes `p95` TTFT `8×` by triggering extra concurrent prefills and hurting intra-worker decode batching.
+5. **Sync Step Barriers vs. 1-Step-Async Versioned Routing (`exp5_async`):** How much do we gain by replacing stop-the-world step barriers + global cache flushes with a continuous pipeline where workers roll over to `policy_version + 1` one by one using `(policy_version, block_hash)` radix keys? On 4× RTX 3090s, this was the single biggest win: **`-17.3%` rollout wall time**, **`-26%` group `p95` latency**, **`-85%` `p95` TTFT**, and **`+20.9%` throughput**.
+
+*(Full tables, raw JSONs, and plots live in [`docs/article3_tiny_dynamo_grpo.md`](docs/article3_tiny_dynamo_grpo.md), [`docs/STATUS.md`](docs/STATUS.md), and [`results/phase1/`](results/phase1/).)*
 
 <details>
-<summary><b>Click to expand additional live 4× RTX 3090 figures (GPU profile, Policy Pareto frontier, LPT scheduling)</b></summary>
+<summary><b>Click to view the other live 4× RTX 3090 figures</b></summary>
 
 ![RTX 3090 hardware profile](results/figures/fig1_gpu_profile.svg)
 ![Routing policies across Regime A and Regime B](results/figures/fig2_policies_regimes.svg)
@@ -63,14 +73,12 @@ On GRPO Policy Weight Update:
    └─ tracker.set_worker_version(...) + radix.evict_worker(...) + radix.invalidate_below(...)
 ```
 
-### Core Dynamo Primitives Preserved (Zero External Dependencies)
-
-| Dynamo Component | Implementation | LOC |
-|---|---|---:|
-| **KV Prefix Indexer (Radix Tree)** | [`router/radix.py`](router/radix.py) — Cumulative 64-bit `blake2b` block hashing, `(policy_version, block_hash)` isolation, iterative subtree eviction, version invalidation | 173 |
-| **Active Slot / KV Block Tracker** | [`router/tracker.py`](router/tracker.py) — Per-worker `active_prefill_blocks`, `active_decode_blocks`, `active_seqs`, `policy_version`, strict conservation invariants | 144 |
-| **KV-Aware Cost Router + Baselines** | [`router/policy.py`](router/policy.py) — $\alpha \cdot \text{UncachedPrefill} + \beta \cdot \text{ActiveLoad}$ with immediate admission-slot reservation, 5 policies, LPT ordering, optional group splitting | 240 |
-| **Live Cluster HTTP/SSE Router** | [`router/server.py`](router/server.py) — Streaming SSE TTFT + live `advance_decode`, leaf-first bounded LRU, atomic `/admin/bump_version` + `/reset_prefix_cache` | 350 |
+| Dynamo Primitive | Implementation |
+|---|---|
+| **KV Prefix Indexer** | [`router/radix.py`](router/radix.py) — Cumulative 64-bit `blake2b` block hashing, `(policy_version, block_hash)` isolation, iterative leaf-first eviction |
+| **Active Slot Tracker** | [`router/tracker.py`](router/tracker.py) — Per-worker prefill, decode, and active sequence slot accounting with strict conservation invariants |
+| **KV-Aware Router & Baselines** | [`router/policy.py`](router/policy.py) — $\alpha \cdot \text{UncachedPrefill} + \beta \cdot \text{ActiveLoad}$ with immediate admission reservation, 5 policies, LPT ordering, group splitting |
+| **Live HTTP/SSE Cluster Router** | [`router/server.py`](router/server.py) — Live SSE TTFT + decode tracking, leaf-first bounded LRU, atomic `/admin/bump_version` + `/reset_prefix_cache` |
 
 ---
 
@@ -79,14 +87,11 @@ On GRPO Policy Weight Update:
 ```text
 tiny-dynamo-grpo/
 ├── router/                 # Core stdlib router: radix.py, tracker.py, policy.py, server.py
-├── sim/                    # extract_traces.py, replay_sim.py, run_phase0_sweep.py, traces/*.jsonl
+├── sim/                    # Trace extractor + exact next-event discrete-event simulator
 ├── benchmarks/             # profile_gpu.py, run_live_matrix.py, make_figures.py
 ├── workers/                # setup_gpu_node.sh, launch_vllm.sh (auto bf16/fp16, --block-size 16)
 ├── tests/                  # 21 unit + live HTTP/SSE integration tests (mock vLLM workers)
-├── results/
-│   ├── sim_phase0/         # Calibrated discrete-event simulator sweep JSON
-│   ├── phase1/             # Live 4x RTX 3090 vLLM benchmark JSONs (Exp 1-5)
-│   └── figures/            # Publication vector SVGs generated from live 4x 3090 results
+├── results/                # Phase 0 sim sweep, live 4x RTX 3090 JSONs, and SVG figures
 └── docs/                   # ARCHITECTURE_REPORT.md, STATUS.md, article3_tiny_dynamo_grpo.md
 ```
 
@@ -110,14 +115,6 @@ bash workers/launch_vllm.sh 4 8001 allenai/OLMo-2-0425-1B
 .venv/bin/python -m benchmarks.profile_gpu --worker http://127.0.0.1:8001
 .venv/bin/python -m benchmarks.run_live_matrix --workers http://127.0.0.1:8001,http://127.0.0.1:8002,http://127.0.0.1:8003,http://127.0.0.1:8004 --exp exp5_async
 ```
-
----
-
-## Roadmap
-
-- [x] **Phase 0 (Complete):** Versioned radix tree, admission-aware slot tracker, 5 policies + LPT + group splitting, live HTTP/SSE router, discrete-event simulator, 21 passing tests.
-- [x] **Phase 1 (Complete):** Live 4× RTX 3090 `vLLM` hardware calibration & Experiments 1–5 (`gpu_profile`, `exp2_regimeA/B`, `exp3_lpt`, `exp4_split`, `exp5_async`), 4 SVG figures, and Article 3 draft.
-- [ ] **Phase 2 (Optional):** End-to-end 20–40 step GRPO training loop measuring real NCCL weight-broadcast cost and 1-step-async reward/KL staleness frontier.
 
 ---
 
