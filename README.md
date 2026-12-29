@@ -2,6 +2,11 @@
 
 A minimal, zero-dependency Python implementation (~780 LOC core) of NVIDIA Dynamo's KV-aware routing primitives for GRPO rollouts, benchmarked live on 4× RTX 3090 GPUs.
 
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](#quick-start)
+[![Dependencies: None](https://img.shields.io/badge/dependencies-stdlib%20only-success.svg)](#whats-inside)
+[![Tests](https://img.shields.io/badge/tests-21%20passing-brightgreen.svg)](#quick-start)
+[![Companion Study](https://img.shields.io/badge/traces-grpo--dissected-111827.svg)](https://github.com/nikhilkuniyil/grpo-dissected)
+
 [Writeup](docs/article3_tiny_dynamo_grpo.md) · [Architecture](docs/ARCHITECTURE_REPORT.md) · [Companion Study (`grpo-dissected`)](https://github.com/nikhilkuniyil/grpo-dissected)
 
 <p align="center">
