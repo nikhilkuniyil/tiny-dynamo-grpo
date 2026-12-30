@@ -2,7 +2,7 @@
 
 *Draft for [nikhilkuniyil.com](https://nikhilkuniyil.com) — ready for author edits.*
 
-In Parts 1 and 2, I trained `allenai/OLMo-2-0425-1B` on GSM8K with GRPO and dissected what the RL update changed inside the weights. While running those experiments, one operational reality kept staring me in the face: **60–85% of wall-clock RL training time is spent waiting on rollout generation, not backprop.**
+In Parts 1 and 2, I trained `allenai/OLMo-2-0425-1B` on **[GSM8K](https://huggingface.co/datasets/openai/gsm8k)** (OpenAI's benchmark of ~8,500 multi-step grade-school math word problems with verifiable numerical answers) with GRPO and dissected what the RL update changed inside the weights. While running those experiments, one operational reality kept staring me in the face: **60–85% of wall-clock RL training time is spent waiting on rollout generation, not backprop.**
 
 Most GRPO tutorials treat rollout generation as a black-box `model.generate()` call. Most LLM serving posts only benchmark synthetic chat traffic. Yet GRPO rollouts hit the exact three systems bottlenecks that modern KV-aware routers like NVIDIA Dynamo were built to solve—plus one RL-specific twist:
 
